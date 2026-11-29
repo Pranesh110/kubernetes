@@ -1,0 +1,64 @@
+IngressClass tells Kubernetes which Ingress Controller should handle a particular Ingress resource.
+
+Imagine you have two controllers:
+- NGINX
+- HAProxy
+You can have two IngressClasses:
+IngressClass	Controller
+nginx	NGINX Controller
+
+haproxy	HAProxy Controller
+
+# NGINX IngressClass
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: nginx-public
+spec:
+  controller: k8s.io/ingress-nginx
+---
+# HAProxy IngressClass
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: haproxy-public
+spec:
+  controller: haproxy.org/ingress-controller
+
+2. How does it work?
+Suppose you create an Ingress for Student:
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: student-ingress
+spec:
+  ingressClassName: nginx-public
+  rules:
+    - host: student.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: student-service
+                port:
+                  number: 80
+
+
+Because you specified:
+ingressClassName: nginx-public
+
+
+The NGINX controller watches and processes this Ingress resource, assuming it is configured to handle the nginx class
+
+# Useful kubectl commands:
+# kubectl get ingressclass
+# kubectl get ingressclass nginx-public -o yaml
+# kubectl describe ingressclass nginx-public
+# kubectl get ingress --all-namespaces
+# Save the IngressClass YAML above in a manifest file, then apply it:
+# kubectl apply -f <ingress-class-manifest.yaml>
+# IngressClasses are cluster-scoped; delete one by name:
+# kubectl delete ingressclass nginx-public
+

@@ -103,3 +103,11 @@ spec:
       port: 80
       targetPort: 8000
       nodePort: 30080
+
+# Useful kubectl commands for inspecting Ingress resources:
+# kubectl get ingress
+# kubectl get ingress --all-namespaces
+# kubectl describe ingress ingress-example
+# kubectl get ingressclass
+# kubectl get pods --namespace ingress-nginx
+# kubectl logs --namespace ingress-nginx <controller-pod-name>

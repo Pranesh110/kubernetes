@@ -1,0 +1,276 @@
+What is a Namespace?
+A Namespace is a way to logically divide a Kubernetes cluster into separate environments or groups.
+
+Imagine you have one Kubernetes cluster running three applications:
+- Student Management
+- Employee Management
+- Shopping Application
+Without namespaces, all their Deployments, Pods and Services could exist in the same namespace (usually default).
+
+With namespaces, you can organize them separately.
+Kubernetes Cluster
+
+One cluster, shared worker-node infrastructure
+
+student
+Namespace
+Web Deployment
+
+API Deployment
+
+DB StatefulSet
+
+Services
+
+
+employee
+Namespace
+Web Deployment
+
+API Deployment
+
+DB StatefulSet
+
+Services
+
+
+shopping
+Namespace
+Web Deployment
+
+API Deployment
+
+DB StatefulSet
+
+Services
+
+
+
+Logical organization inside one Kubernetes cluster. All namespaces share the underlying cluster infrastructure.
+Think of it like having three different projects on one Linux server. Each project has its own directory structure, but they share the same server resources.
+2. What resources can we create inside a Namespace?
+You can create most namespaced Kubernetes resources inside a namespace.
+
+For example, inside student:
+Resource	Name
+Deployment	student-web
+Deployment	student-api
+StatefulSet	student-db
+Service	student-web-service
+Service	student-api-service
+Service	student-db-service
+Ingress	student-ingress
+ConfigMap	student-config
+Secret	student-secret
+
+The same resource names can exist in another namespace.
+
+For example, both namespaces can have a Service called web-service:
+student namespace
+    web-service
+
+shopping namespace
+    web-service
+
+
+There is no naming conflict because Kubernetes identifies namespaced resources using both the namespace and resource name.
+3. How do we create and use namespaces?
+Create three namespaces:
+kubectl create namespace student
+kubectl create namespace employee
+kubectl create namespace shopping
+
+
+List namespaces:
+kubectl get namespaces
+
+
+You can also use:
+kubectl get ns
+
+
+Deploy your application into a particular namespace:
+kubectl apply -f student-deployment.yaml -n student
+kubectl apply -f student-service.yaml -n student
+
+
+Here, -n student tells Kubernetes to create the resources in the Student namespace.
+
+Check Pods:
+kubectl get pods -n student
+kubectl get pods -n shopping
+
+
+Check all namespaces together:
+kubectl get pods -A
+
+
+4. How does Service communication work between namespaces?
+This is an important concept.
+
+Suppose you have:
+student namespace
+    student-api-service
+    student-db-service
+
+shopping namespace
+    shopping-api-service
+    shopping-db-service
+
+
+A Pod in the Student namespace can access its API Service using:
+http://student-api-service:8000
+
+
+Because it is in the same namespace, Kubernetes DNS can resolve the short Service name.
+
+But if a Pod in Student wants to communicate with the Shopping API, it can use:
+http://shopping-api-service.shopping.svc.cluster.local:8000
+
+
+The DNS format is:
+<service-name>.<namespace>.svc.cluster.local
+
+
+Important: Namespaces do not automatically block communication. A Student Pod can still communicate with a Shopping Pod or Service if network policies and the network environment permit it.
+5. Does Namespace isolate CPU and memory?
+Not automatically.
+
+You can configure resource quotas to control how much CPU and memory a namespace can consume.
+
+For example:
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: student-quota
+  namespace: student
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "4"
+    limits.memory: 4Gi
+    pods: "10"
+
+
+Apply:
+kubectl apply -f student-quota.yaml
+
+
+This puts resource-consumption limits on the Student namespace.
+6. Namespace vs NetworkPolicy vs Cluster
+Feature	Purpose
+Namespace	Logically separates and organizes resources
+NetworkPolicy	Controls network communication between Pods
+ResourceQuota	Controls resource consumption
+Separate Kubernetes cluster	Provides stronger infrastructure and control-plane separation
+
+
+
+
+
+Do we specify the name space tag in service or deployment or ingress
+
+
+
+
+
+Yes. You specify the namespace in the Deployment, Service and Ingress YAML metadata using metadata.namespace.
+
+You don't need to specify it in every YAML if you apply the file with -n namespace-name.
+1. Deployment YAML
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: student-web
+  namespace: student
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: student-web
+  template:
+    metadata:
+      labels:
+        app: student-web
+    spec:
+      containers:
+        - name: web
+          image: nginx
+          ports:
+            - containerPort: 80
+
+
+Here, namespace: student means the Deployment and the Pods it creates belong to the Student namespace.
+2. Service YAML
+apiVersion: v1
+kind: Service
+metadata:
+  name: student-web-service
+  namespace: student
+spec:
+  type: ClusterIP
+  selector:
+    app: student-web
+  ports:
+    - port: 80
+      targetPort: 80
+
+
+Notice that the Service is also in the student namespace.
+
+Its selector finds Pods with the label app: student-web in the same namespace.
+3. Ingress YAML
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: student-ingress
+  namespace: student
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: student.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: student-web-service
+                port:
+                  number: 80
+
+
+The Ingress and its backend Service are in the same namespace.
+
+An Ingress backend Service reference is namespace-local. You cannot directly reference a Service in another namespace using this standard backend configuration.
+4. How the resources are organized
+Namespace: student
+- Student Deployment → Student Pods
+- Student Service → Selects Student Pods
+- Student Ingress → Routes to Student Service
+
+Namespace: shopping
+- Shopping Deployment → Shopping Pods
+- Shopping Service → Selects Shopping Pods
+- Shopping Ingress → Routes to Shopping Service
+
+Each application has its own namespaced resources. Both Ingress resources can still be handled by the same NGINX Ingress Controller.
+5. Alternative: Specify namespace when applying
+You can omit namespace from YAML and specify it in the command:
+kubectl apply -f student-deployment.yaml -n student
+kubectl apply -f student-service.yaml -n student
+kubectl apply -f student-ingress.yaml -n student
+
+
+Or apply an entire directory:
+kubectl apply -f student/ -n student
+
+
+Verify:
+kubectl get all -n student
+kubectl get ingress -n student
+kubectl get all -n shopping
+
+
+One important distinction: The NGINX Ingress Controller itself can run in the ingress-nginx namespace, while your Student and Shopping Ingress resources live in their respective namespaces. The controller watches those resources and routes traffic to their backend Services.
