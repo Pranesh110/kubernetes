@@ -1,0 +1,112 @@
+ubuntu@ip-10-0-0-186:~/kube/Docker-Zero-to-Hero/examples/python-web-app$ cat gateway_class.yaml 
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy-gw
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+ubuntu@ip-10-0-0-186:~/kube/Docker-Zero-to-Hero/examples/python-web-app$ cat gateway.yaml 
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: envoy-gw1
+spec:
+  gatewayClassName: envoy-gw
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+ubuntu@ip-10-0-0-186:~/kube/Docker-Zero-to-Hero/examples/python-web-app$ cat httproute.yaml 
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: backend
+spec:
+  parentRefs:
+    - name: envoy-gw1
+  hostnames:
+    - "www.example.com"
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: python-service
+          port: 80
+          weight: 1
+      matches:
+        - path:
+            type: PathPrefix
+            value: /demo
+ubuntu@ip-10-0-0-186:~/kube/Docker-Zero-to-Hero/examples/python-web-app$ cat service.yaml 
+apiVersion: v1
+kind: Service
+metadata:
+  name: python-service
+spec:
+  type: ClusterIP
+  selector:
+    app: dev
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+      
+ubuntu@ip-10-0-0-186:~/kube/Docker-Zero-to-Hero/examples/python-web-app$ cat de
+deployment.yaml  devops/          
+ubuntu@ip-10-0-0-186:~/kube/Docker-Zero-to-Hero/examples/python-web-app$ cat deployment.yaml 
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: python-deployment
+  labels: 
+    app: dev
+spec:
+  replicas: 2 
+
+  selector:
+    matchLabels:
+      app: dev
+  template:
+    metadata:
+      labels:
+        app: dev
+    spec:
+      serviceAccountName: backend
+      containers:
+      - name: python-kube
+        image: test:v1
+        ports:
+        - containerPort: 8000
+
+
+ubuntu@ip-10-0-0-186:~/kube/Docker-Zero-to-Hero/examples/python-web-app$  kubectl port-forward --address 0.0.0.0 \
+  -n envoy-gateway-system \
+  svc/envoy-default-envoy-gw1-216e0052 \
+  8080:80
+
+
+URL rewrite:
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-filter-url-rewrite
+spec:
+  parentRefs:
+    - name: envoy-gw1
+  hostnames:
+    - www.example.com
+  rules:
+    - matches:
+      - path:
+          value: "/get"
+      filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /demo
+      backendRefs:
+      - kind: service
+        name: python-service
+        port: 80
