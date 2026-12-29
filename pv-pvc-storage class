@@ -1,0 +1,197 @@
+Ephimeral Volume:
+
+This volume is a temporary volume which  the data will get deleted once the attached pod is restarted or launched again.
+
+Pod.yaml:
+Api
+Kind: pod
+Metadata: 
+ Name: redis-pod
+Spec:
+ Container:
+   -name:
+     Port
+   -volumemount:
+     Name: redis-storage
+     Mountpath: /dev/redis
+Volume:
+  -name: redis-storage
+emptydir: {}
+
+So this storage will be attched to a pod in the mounting point but it is temporary
+
+
+So do we need a persistent volume:
+
+PersistentVolume:
+
+This diagram represent Single PV and Sinlge PVC for multiple PODS
+In genral single PV cannot used by Mutiple PVC 
+PV is bound to one sinlge PVC
+
+A PersistentVolume is a storage resource available to your Kubernetes cluster.
+Think of it as a disk provisioned for Kubernetes.
+
+So like we do create a PV with read write modes and with capacity of 100gi
+
+Now while creating Pod we will add The PVC which is persistent volume claim with some definition like requesting capactiy for this pod and access mode
+
+Thie claim will see the PV and get the exact match like this PV has 100gi with read and write access mode which is what claim defines so a Persistent 10gi of volume will be get from PV and attached in the Particualer POD
+
+Now the PV has 100-10= 90gi
+
+PersistentVolumeClaim (PVC):
+
+A PVC is a request for storage made by an application or its administrator.
+
+This PVC creates a binding with PV
+Now the PV has 90gi
+Also now for another POD it req for 100gi but in PV it is only 90gi left means it will be in the pending state so admin need to create a PV with 90gi thn only for another pod the PVC will get bind to it.
+Also if the Access mode like in PV it is readonce write many mode and in PVC it is req Readonly mode it will still be in pending as it should match with the PV
+
+
+
+PV YAML template
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv
+spec:
+  capacity:
+    storage: 5Gi
+
+  accessModes:
+    - ReadWriteOnce
+
+  persistentVolumeReclaimPolicy: Retain
+
+  hostPath:
+    path: /mnt/data/mysql
+
+
+
+  Field	                             Purpose
+capacity	                         Storage capacity
+accessModes 	                     How the volume can be mounted
+persistentVolumeReclaimPolicy	     What happens to storage after PVC deletion
+hostPath	                         Storage directory on the node
+
+Retain
+Preserves data
+- PVC is deleted.
+- PV moves to Released state.
+- Underlying storage remains.
+- Administrator must manually recover or clean up the storage before reuse.
+
+
+Delete
+Deletes storage
+- PVC is deleted.
+- PV is deleted.
+- Underlying storage asset is also deleted, if the provisioner supports deletion.
+
+Recycle
+Deprecated
+- Kubernetes used to clean the volume's contents.
+- The PV could then become available for another PVC.
+- This policy is deprecated and is no longer supported by current Kubernetes releases.
+
+PVC YAML template
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+
+  resources:
+    requests:
+      storage: 5Gi
+Here, the PVC requests 5 GB of storage.
+Kubernetes tries to find a compatible PV.
+
+How does a Pod use PVC?
+A Pod doesn't normally reference a PV directly.
+Instead, it references the PVC.
+Example:
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mysql
+spec:
+  containers:
+    - name: mysql
+      image: mysql:8
+      volumeMounts:
+        - name: mysql-storage
+          mountPath: /var/lib/mysql
+
+  volumes:
+    - name: mysql-storage
+      persistentVolumeClaim:
+        claimName: mysql-pvc
+Let's understand this:
+volumes:
+  - name: mysql-storage
+    persistentVolumeClaim:
+      claimName: mysql-pvc
+This tells Kubernetes:
+Use the storage requested by mysql-pvc and make it available to this Pod.
+Then:
+volumeMounts:
+  - name: mysql-storage
+    mountPath: /var/lib/mysql
+This tells the container:
+Mount that storage inside the container at /var/lib/mysql.
+That's where MySQL stores its database files.
+
+
+Dynamic provisioning with StorageClass
+So far, we discussed manually creating PVs.
+But in cloud environments, we generally don't want to manually create every disk.
+That's where StorageClass comes in.
+For example, in AWS:
+StatefulSet
+PVC requests 5 GiB
+StorageClass: gp3
+AWS EBS CSI Driver
+AWS automatically provisions EBS volume
+The StorageClass defines the type of storage to provision.
+Example PVC:
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-data
+spec:
+  storageClassName: gp3
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+With a functioning AWS EBS CSI driver and an appropriate StorageClass, Kubernetes can dynamically provision an EBS volume.
+In your Minikube environment, check available StorageClasses:
+kubectl get storageclass
+
+
+We can create a Storage class and apply it and use it in the template also:
+
+  stg.yaml:
+
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+provisioner: ebs.csi.aws.com
+
+parameters:
+  type: gp3
+  fsType: ext4
+
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+
+We have to specify the provisioner like which driver going to use like external stg type or ebs or efs
+
+Once this stg class is created we can use this class in PVC teamplate which will create the ebs volume in the aws with capacity req in PVC template and PV created

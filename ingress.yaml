@@ -111,3 +111,5 @@ spec:
 # kubectl get ingressclass
 # kubectl get pods --namespace ingress-nginx
 # kubectl logs --namespace ingress-nginx <controller-pod-name>
+
+kubectl delete ingress ingress-example

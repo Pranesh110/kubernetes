@@ -1,0 +1,229 @@
+Kubernetes uses matching criteria. It does not automatically understand that a particular PV is intended for your Web, DB or Redis application.
+
+Let's use your example.
+1. Your storage design
+You have created three PVs:
+PV	Capacity	Access mode	Host path
+pv-web	10 GiB	RWO	/mnt/web
+pv-db	10 GiB	RWO	/mnt/db
+pv-redis	10 GiB	RWO	/mnt/redis
+You create three PVCs:
+PVC	Requested capacity	Intended PV
+pvc-web	8 GiB	pv-web
+pvc-db	8 GiB	pv-db
+pvc-redis	8 GiB	pv-redis
+But all three PVs have identical capacity and access modes.
+
+How does Kubernetes know which one to select?
+
+By default, it doesn't know your application-specific intention. It may bind a PVC to any compatible available PV.
+2. Solution: Use labels and selectors
+You can assign labels to PVs and use selectors in PVCs to identify the intended PV.
+Step 1: Create three PVs with different labels
+Web PV
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-web
+  labels:
+    app: web
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /mnt/web
+
+
+Database PV
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-db
+  labels:
+    app: db
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /mnt/db
+
+
+Redis PV
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-redis
+  labels:
+    app: redis
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /mnt/redis
+
+
+Step 2: Create PVCs with matching selectors
+Web PVC
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-web
+spec:
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 8Gi
+  selector:
+    matchLabels:
+      app: web
+
+
+Database PVC
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-db
+spec:
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 8Gi
+  selector:
+    matchLabels:
+      app: db
+
+
+Redis PVC
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-redis
+spec:
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 8Gi
+  selector:
+    matchLabels:
+      app: redis
+
+
+Now Kubernetes can match them correctly.
+3. How binding happens
+PV resources
+pv-web
+
+app: web
+
+10 GiB
+
+
+pv-db
+
+app: db
+
+10 GiB
+
+
+pv-redis
+
+app: redis
+
+10 GiB
+
+
+
+
+PVC matching using selectors
+pvc-web
+
+app: web
+
+
+pvc-db
+
+app: db
+
+
+pvc-redis
+
+app: redis
+
+
+
+
+One-to-one binding
+Each PVC binds to the PV with the matching label.
+
+4. Step 3: Reference the PVCs in your Pods
+Now you reference the correct PVC by name in each Pod specification.
+
+For example, Web Pod:
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-pod
+spec:
+  containers:
+    - name: nginx
+      image: nginx
+      volumeMounts:
+        - name: web-storage
+          mountPath: /usr/share/nginx/html
+
+  volumes:
+    - name: web-storage
+      persistentVolumeClaim:
+        claimName: pvc-web
+
+
+Database Pod references:
+volumes:
+  - name: db-storage
+    persistentVolumeClaim:
+      claimName: pvc-db
+
+
+Redis Pod references:
+volumes:
+  - name: redis-storage
+    persistentVolumeClaim:
+      claimName: pvc-redis
+
+
+5. What criteria does Kubernetes use for PV/PVC matching?
+Kubernetes checks several things:
+Matching criteria	Explanation
+Capacity	PV must have sufficient capacity
+Access mode	PV must support requested access mode
+StorageClass	Must match
+Volume mode	Must be compatible (Filesystem or Block)
+Selector	PV must match PVC selector, if specified
+Availability	PV must be available for binding
+A PVC requesting 8 GiB can bind to a 10 GiB PV. However, the remaining 2 GiB cannot be claimed by another PVC because the entire PV is bound.
+
+One important note about your hostPath example: These paths are on the worker node's filesystem. They are not three automatically provisioned disks. Make sure the directories exist and have enough real disk capacity. For multi-node production clusters, use appropriate storage such as EBS or EFS rather than relying on hostPath.
+
+The main concept to remember:
+- PV labels identify the storage.
+- PVC selectors identify the PV you want.
+- PVC claim name connects the storage request to the Pod.
+- volumeMounts determines where the storage appears inside the container.
