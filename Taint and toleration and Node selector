@@ -1,0 +1,87 @@
+Taint:
+
+Taint is like giving a restriction for the pod to deploy inside the node
+Taint is apply over the node level
+Example let say we have 3 node and for one node only high level GPU related pod only need to be exist inside them 
+We taint with key:value like 
+
+Command:
+Kubectl taint node nodename gpu:true:NoSchedule
+
+To see node has any taint
+Kubectl describe node nodename 
+
+We have three effects for taint
+No schedule: which will see for newer pod with Toleration exist and match on pod old pods will remain in the node even toleration not matched
+kubectl taint nodes worker-2 app=db:NoSchedule
+
+preferNoschedule: Newer pod wont get schedule in this node maybe schedule but not guarantee
+kubectl taint nodes worker-2 app=db:PreferNoSchedule
+
+Noexecute: Old pod will get removed if toleration not matched and new od with toleration match will get deploy in the node
+kubectl taint nodes worker-2 app=db:NoExecute
+
+Toleration:
+
+The toleration will be defined on POD level 
+
+So while deploying pod or deployment we will add toleration field with matching the taint key:values and effect
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mysql-pod
+spec:
+  tolerations:
+    - key: "gpu"
+      operator: "Equal"
+      value: "true"
+      effect: "NoSchedule"
+
+  containers:
+    - name: mysql
+      image: mysql:8.0
+      env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: "TestPassword123"
+So now if the pod is deployed it will dploy it in the NODE which has tainted with gpu=true value not another node
+
+If the toleration is not there in any new pod it wont deploy in the tainted nodes
+
+Untaint a node:
+
+Kubectl taint node nodename gpu=true:NoSchedule-
+
+Will add – in the end which will remove the taint on the node.
+
+
+
+NODE SELECTOR:
+
+Node selector will be applied on POD level
+
+Even if we apply taint and toleration on a node and pod 
+If to make sure A toleration does not guarantee that a Pod will be scheduled on that node. It only removes the taint-based restriction.
+For example, if you want MySQL to run only on database nodes, combine a toleration with a node selector.
+
+So in Node we will apply a label on the node like
+
+Kubectl label node nodename gpu=yes
+
+Then in the Pod yaml:
+
+Use 
+spec:
+  nodeSelector:
+    workload: database   #specify the label here
+
+  tolerations:
+    - key: workload
+      operator: Equal
+      value: database
+      effect: NoSchedule
+This will guarantee that the pod is deployed under the specific node
+
+to show label for node
+
+kubectl get node --show-lable

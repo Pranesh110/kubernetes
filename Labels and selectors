@@ -1,0 +1,45 @@
+Lables:
+
+It is like labelling a particular service, deployment or POD and many other kube services like PV and PVC
+
+template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:1.14.2
+        ports:
+        - containerPort: 80
+So these POD is labeled with app:nginx 
+
+to show lables of pod:
+kubectl get pods --show-lables
+
+Selector:
+
+Selector which is like Selcting a particular pod or deployment or service by its label defines inside
+
+Example say a deployment has label app: dev and there is two services.yaml 
+
+now one service should be use the deployment anothe ruse another deploment 
+
+in the service.yaml we will add selector section and match label as app : dev
+
+spec:
+  type: ClusterIP
+  selector:
+    app: dev
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+
+So this services.yaml file will look for the resource which have the label of app:dev not others.
+
+Also to identify the pods which has front end configure label
+
+kubectl get pods --selector app: frontend
+
+this will show/list the pods which have the label app: frontend.

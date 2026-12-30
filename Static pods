@@ -1,0 +1,18 @@
+Static Pods:
+
+Static Pods are the one in the Control plane like (API-server, scheduler, Control manager, etcd)
+
+These components also run as POD in Control Plane
+
+Now how does these pods are managed?
+
+These managed by Kublet , kublet will be present not only in worker node also in control plane kublet will manages these static pods.
+These Static pods yaml files are present in the dir of /etc/kubernetes/manifest
+
+Here we can see the yaml manifest file of all the CP services.
+
+Now kublet will see this path and yaml to do the scheduling
+
+But if any of this yaml manifest moved like scheduler manifest moved to another dir means
+
+The activity of scheduler will get stopped when user try to create a pod means it wont be scheduled to create.
