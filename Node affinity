@@ -1,0 +1,149 @@
+Node affinity
+Even if we use tain and toleration and node selector we are adding addional concept of node affinity to guraneet a pod to be added on particular node
+
+This is also match the node with the Label of the Node 
+
+But using affinity we can do more Condition based matching rather than single value in node selector.
+
+Condition based means:
+
+Let say we have three pod as in diagram we have a label disk=ssd 
+
+But here we can have condition like
+Disk not equal to ssd or disk equal to ssd or disk in ssd or hdd
+With the condition it will match the node as in the diagram
+
+We have two type of deploying affinity pod
+1.requiredduringSchedulingIgnoredduringExecution
+
+2.preferredduringSchedulingIgnoredduringExecution
+Both will have ignored during execution which means once the pod is scheduled in a Node after that a label is changed that pod wont removed from the node.
+
+Required during scheduling means the pod and node label or condition should match definently to deploy in the particular node(erroe will throw if there is not match pod will be in pending state)
+
+Prefered during schedulimg means even there is not match of the condition it can schedule on any other Node.
+
+
+
+Label the node first
+Affinity.yaml for req during schedeuling
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mysql-pod
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+      -matchExpressions:
+       -key: disk
+        Operator: In
+        Values: ssd 
+
+  containers:
+    - name: mysql
+      image: mysql:8.0
+      env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: "TestPassword123"
+
+
+affenity.yaml for preferece durin scheduling(even there is not matching it wil schedule a pod in available node)
+
+piVersion: v1
+kind: Pod
+metadata:
+  name: mysql-pod
+spec:
+  affinity:
+     nodeAffinity:	
+      preferredDuringSchedulingIgnoredDuringExecution:
+       -weight: 1
+        preference::
+        matchExpressions:
+        key: disk
+        Operator: In
+        Values: ssd 
+
+  containers:
+    - name: mysql
+      image: mysql:8.0
+      env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: "TestPassword123"
+
+Under node selectore we will match label expression with key and value and operator is like
+
+Operators like:
+In / NotIn
+operator: In
+values:
+- production
+- staging
+
+
+Exists / DoesNotExist
+operator: Exists
+values:
+- production
+- staging
+
+
+Gt / Lt
+operator: Gt
+values:
+- production
+- staging
+
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: disktype
+            operator: Exists
+
+Exists only see the key which the node has it has label
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-notin
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: environment
+            operator: NotIn
+            values:
+            - development
+  containers:
+  - name: nginx
+    image: nginx
+
+
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-gt
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: cpu-count
+            operator: Gt
+            values:
+            - "4"
+  containers:
+  - name: nginx
+    image: nginx
+
+
+
