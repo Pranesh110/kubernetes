@@ -1,0 +1,105 @@
+Autoscaling in KUBE:
+
+HPA and VPA
+
+ 
+
+HPA is like Adding PODS when traffic increase based on metrics it will scale in and out
+VPA will Increase the capacity of a POD when traffic increase based on metric it will scale up and down
+
+By default in Kube HPA is available we can configure HPA as it Look into the Metric server details of pod’s cpu or memory usage.
+
+Metric server we have to deploy as separate(yaml) which will shows the Pods metrics of a cluster.
+
+So for VPA it is not comes in Kube by default we have provision in the KUBE
+
+Node level autoscaler(hpa) or node level provisioning(VPA) is also not there in Kube but we can do it one Cloud providers (EKS AKS) cluster will manged by aws and we can do autoscaling of NODEs.
+
+
+For Event based autoscaling we can use third party tool like KEDA which will do event based autoscaling like If a req of pod returns 502 error many time or req rejecting kinda event occur we can scale according to it.
+Can do Cron/schedule based autoscaling like in the particular time it has to be autoscale.
+Let say we have deployment.yaml with no replica has been set so One pod will be deployed
+
+Now using HPA will do Autoscaling:
+
+Kubectl autoscale deploy <deplomentname> --cpu-percent=50 –min=1 –max=10
+
+This will create a HPA for the deployment.yaml which condition of if 50% of cpu reached scale in upto 10 pod of replica.
+
+Or we can create hpa.yaml file
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: python-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: python-app
+
+  minReplicas: 2
+  maxReplicas: 10
+
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 60
+Parameter	Meaning
+minReplicas: 2	Minimum two Pods
+maxReplicas: 10	Maximum ten Pods
+averageUtilization: 60	Target average CPU usage of 60% of CPU requests
+scaleTargetRef	Deployment that HPA controls
+
+kubectl get hpa
+kubectl describe hpa python-hpa
+kubectl top pods - will show metrics if metric server installed
+
+
+4.8	VPA – Vertical Pod Autoscaler
+Now imagine you have a database application running in one Pod.
+Initially:
+resources:
+  requests:
+    cpu: "500m"
+    memory: "512Mi"
+  limits:
+    cpu: "1"
+    memory: "1Gi"
+•	How to configure VPA
+Unlike HPA, VPA is not normally installed as a built-in Kubernetes controller. You need to install the VPA components in your cluster.
+The VPA project provides:
+•	Recommender: Analyses resource usage and recommends resources.
+•	Updater: Evicts Pods when resource changes need to be applied.
+•	Admission Controller: Applies resource recommendations when Pods are created.
+Example VPA YAML:
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: database-vpa
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: database
+
+  updatePolicy:
+    updateMode: Auto
+
+  resourcePolicy:
+    containerPolicies:
+    - containerName: database
+      minAllowed:
+        cpu: 250m
+        memory: 256Mi
+      maxAllowed:
+        cpu: "2"
+        memory: 4Gi
+Here:
+Parameter	Meaning
+targetRef	Deployment being monitored
+updateMode: Auto	VPA can apply recommendations, potentially by evicting and recreating Pods
+minAllowed	Minimum allowed resource values
+maxAllowed	Maximum allowed resource values

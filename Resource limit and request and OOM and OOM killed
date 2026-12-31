@@ -1,0 +1,77 @@
+Resource request and limit:
+
+It is like limitimg and requesting the CPU and RAM for a POD that need to be consumed from the Worked node
+
+Say we have two worker node with 4cpu and 4gb ram both
+
+Need like 4 pods each and each need 1cpu and 1gb ram max
+
+And we are restricting the pod consumption with
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-resource-demo
+spec:
+  containers:
+  - name: nginx
+    image: nginx:latest
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "512Mi"
+      limits:
+        cpu: "1"
+        memory: "1Gi"
+    ports:
+    - containerPort: 80
+
+Under Container and resources:
+We are requesting 0.5 cpu and 500mb gb ram and the max limit is 1cpu it can get and 1gb ram.
+
+If all node resource is full it wont attach a new POD to its as insufficient ram and cpu
+
+IF it Exceeds the Limit set in the pod and the pod is deployed in a Node and It reaches more than the limit capacity the POD will get crash and OOM error will through which is Out OF Memory error.
+ 
+
+If this happen the NODE also start to do OOM killer which will throughout that pod Proceess inside the node as a part of OOM which will free up the memory space.
+
+
+Crash Loop back:
+What happens after OOMKilled?
+This is where Kubernetes behaviour becomes important.
+Suppose your Pod belongs to a Deployment with three replicas.
+When one container is OOMKilled:
+1.	Linux terminates the container process.
+2.	Kubernetes detects that the container has terminated.
+3.	The kubelet applies the container restart policy.
+4.	For a Deployment, the Pod normally has restartPolicy: Always.
+5.	Kubernetes restarts the container in the same Pod.
+Example:
+kubectl get pods
+You might see:
+NAME              READY   STATUS    RESTARTS
+mysql-pod         1/1     Running   3
+The container is running again, but it has restarted three times.
+Important: A container restart does not necessarily mean the Pod has moved to another worker node. It usually restarts within the existing Pod.
+If the container repeatedly exceeds its memory limit, you may see:
+CrashLoopBackOff probable reasons:
+Cause	Example
+OOMKilled	Container exceeds memory limit
+Application crash	Python or Java application exits unexpectedly
+Configuration error	Wrong environment variables
+Missing dependencies	Application cannot connect to required service
+Incorrect command	Entrypoint or startup command fails
+Failed health checks	Liveness probe repeatedly fails
+Permission issues	Application cannot access required files
+
+We have to look into its for to rectify the crash .
+
+
+
+How do you prevent OOMKilled?
+There are several approaches:
+1.	Set appropriate memory requests and limits. Don't assign an unrealistically low memory limit.
+2.	Monitor application memory consumption. Observe normal usage and peak usage.
+3.	Optimize the application. Investigate memory leaks, excessive caching and inefficient queries.
+4.	Configure database memory settings. For MySQL, review buffer pool size and per-connection memory consumption.
+5.	Scale resources when necessary. Increase Pod memory limits or add worker node capacity when justified.
